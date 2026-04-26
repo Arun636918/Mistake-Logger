@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mistake Logger</title>
+
+    <style>
+
+        body{
+        font-family: 'Segoe UI', sans-serif;
+        background: linear-gradient(to right,#667eea,#764ba2);
+        margin:0;
+        display:flex;
+        justify-content:center;
+        }
+
+        .container{
+        width:600px;
+        margin-top:40px;
+        }
+
+        /* AUTH BOX */
+        .auth-box{
+        background:white;
+        padding:25px;
+        border-radius:12px;
+        box-shadow:0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        .tabs{
+        display:flex;
+        margin-bottom:20px;
+        }
+
+        .tabs button{
+        flex:1;
+        padding:10px;
+        border:none;
+        cursor:pointer;
+        background:#eee;
+        }
+
+        .tabs .active{
+        background:#667eea;
+        color:white;
+        }
+
+        input,select{
+        width:100%;
+        padding:12px;
+        margin:10px 0;
+        border-radius:6px;
+        border:1px solid #ddd;
+        }
+
+        button{
+        padding:10px;
+        border:none;
+        border-radius:6px;
+        cursor:pointer;
+        }
+
+        .primary{
+        background:#667eea;
+        color:white;
+        width:100%;
+        }
+
+        /* APP */
+        .hidden{display:none;}
+
+        .header{
+        background:white;
+        padding:15px;
+        border-radius:10px;
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        margin-bottom:20px;
+        }
+
+        .logout{
+        background:#333;
+        color:white;
+        }
+
+        .form{
+        background:white;
+        padding:20px;
+        border-radius:10px;
+        margin-bottom:20px;
+        }
+
+        .card{
+        background:white;
+        padding:15px;
+        margin-bottom:15px;
+        border-radius:10px;
+        box-shadow:0 5px 10px rgba(0,0,0,0.1);
+        }
+
+        .actions{
+        display:flex;
+        gap:10px;
+        margin-top:10px;
+        }
+
+        .edit{background:#ffc107;}
+        .delete{background:#dc3545;color:white;}
+
+        .category{
+        color:#667eea;
+        font-weight:bold;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- AUTH -->
+    <div id="authBox" class="auth-box">
+
+        <div class="tabs">
+            <button id="loginTab" class="active" onclick="showLogin()">Login</button>
+            <button id="signupTab" onclick="showSignup()">Signup</button>
+        </div>
+
+        <div id="loginForm">
+            <input id="loginEmail" placeholder="Email">
+            <input id="loginPassword" type="password" placeholder="Password">
+            <button class="primary" onclick="login()">Login</button>
+        </div>
+
+        <div id="signupForm" class="hidden">
+            <input id="signupEmail" placeholder="Email">
+            <input id="signupPassword" type="password" placeholder="Password">
+            <button class="primary" onclick="signup()">Signup</button>
+        </div>
+
+    </div>
+
+    <!-- APP -->
+    <div id="app" class="hidden">
+
+        <div class="header">
+            <h2>🧠 Mistake Logger</h2>
+            <button class="logout" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="form">
+            <input id="title" placeholder="Title">
+            <input id="desc" placeholder="Description">
+
+            <select id="category">
+                <option>LOGIC</option>
+                <option>SYNTAX</option>
+                <option>CONCEPT</option>
+            </select>
+
+            <button class="primary" onclick="saveMistake()">Save</button>
+        </div>
+
+        <div id="list"></div>
+
+    </div>
+
+</div>
+
+<script>
+
+    let token = localStorage.getItem("token")
+    let editId = null
+
+    const titleInput = document.getElementById("title")
+    const descInput = document.getElementById("desc")
+    const categoryInput = document.getElementById("category")
+
+    // Tabs
+    function showLogin(){
+    loginForm.style.display="block"
+    signupForm.style.display="none"
+    loginTab.classList.add("active")
+    signupTab.classList.remove("active")
+    }
+
+    function showSignup(){
+    signupForm.style.display="block"
+    loginForm.style.display="none"
+    signupTab.classList.add("active")
+    loginTab.classList.remove("active")
+    }
+
+    // Auth
+    async function login(){
+    const email=loginEmail.value
+    const password=loginPassword.value
+
+    const res=await fetch("http://localhost:8080/auth/login",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({email,password})
+    })
+
+    const text=await res.text()
+
+    if(res.ok){
+    localStorage.setItem("token",text)
+    token=text
+    showApp()
+    }else alert(text)
+    }
+
+    async function signup(){
+    const email=signupEmail.value
+    const password=signupPassword.value
+
+    const res=await fetch("http://localhost:8080/auth/signup",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({email,password})
+    })
+
+    alert(await res.text())
+    }
+
+    function logout(){
+    localStorage.removeItem("token")
+    location.reload()
+    }
+
+    // Show App
+    function showApp(){
+    authBox.classList.add("hidden")
+    app.classList.remove("hidden")
+    loadMistakes()
+    }
+
+    // CRUD
+
+    async function saveMistake(){
+
+    const title=titleInput.value.trim()
+    const desc=descInput.value.trim()
+    const category=categoryInput.value
+
+    if(!title||!desc){
+    alert("Fill all fields")
+    return
+    }
+
+    const data={title,description:desc,category}
+
+    let url="http://localhost:8080/mistakes"
+    let method="POST"
+
+    if(editId){
+    url+=`/${editId}`
+    method="PUT"
+    }
+
+    await fetch(url,{
+    method,
+    headers:{
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+token   // 🔥 IMPORTANT
+    },
+    body:JSON.stringify(data)
+    })
+
+    editId=null
+    titleInput.value=""
+    descInput.value=""
+
+    loadMistakes()
+    }
+
+    async function loadMistakes(){
+
+    const res=await fetch("http://localhost:8080/mistakes",{
+    headers:{
+    "Authorization":"Bearer "+token   // 🔥 IMPORTANT
+    }
+    })
+
+    const data=await res.json()
+
+    list.innerHTML=""
+
+    data.forEach(m=>{
+    const div=document.createElement("div")
+    div.className="card"
+
+    div.innerHTML=`
+    <h3>${m.title}</h3>
+    <p>${m.description}</p>
+    <span class="category">${m.category}</span>
+
+    <div class="actions">
+    <button class="edit" onclick="editMistake(${m.id},\`${m.title}\`,\`${m.description}\`,\`${m.category}\`)">Edit</button>
+    <button class="delete" onclick="deleteMistake(${m.id})">Delete</button>
+    </div>
+    `
+
+    list.appendChild(div)
+    })
+    }
+
+    function editMistake(id,title,desc,category){
+    titleInput.value=title
+    descInput.value=desc
+    categoryInput.value=category
+    editId=id
+    }
+
+    async function deleteMistake(id){
+    await fetch(`http://localhost:8080/mistakes/${id}`,{
+    method:"DELETE",
+    headers:{
+    "Authorization":"Bearer "+token   // 🔥 IMPORTANT
+    }
+    })
+    loadMistakes()
+    }
+
+    // Auto login
+    if(token){
+    showApp()
+    }
+
+</script>
+
+</body>
+</html>
